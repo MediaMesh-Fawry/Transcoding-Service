@@ -10,6 +10,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -18,7 +19,10 @@ import jakarta.persistence.UniqueConstraint;
 @Entity 
 @Table (
     name = "transcoding_jobs",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"event_id"})
+    uniqueConstraints = @UniqueConstraint(columnNames = {"event_id"}),
+    indexes = {
+        @Index(columnList = "created_at DESC", name = "idx_created_at"),
+    }
 )
 public class TranscodingJob {
 
@@ -46,6 +50,18 @@ public class TranscodingJob {
 
     @Column (name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Column (name = "worker_id")
+    private String workerId;
+
+    @Column (name = "lease_until")
+    private Instant leaseUntil;
+
+    @Column (name = "lease_token")
+    private UUID leaseToken;
+
+    @Column (nullable = false)
+    private int attempts = 0;
     
     protected TranscodingJob() {}
 
@@ -71,6 +87,19 @@ public class TranscodingJob {
     public void markCompleted() { transition(Status.PROCESSING, Status.COMPLETED); }
     public void markFailed() { transition(Status.PROCESSING, Status.FAILED); }
 
+    public void renewLease() {
+        this.leaseUntil = Instant.now().plusSeconds(30);
+    }
+
+    public void release() {
+        if (this.status != Status.PROCESSING) {
+            throw new IllegalStateException("Can't release job in state " + this.status);
+        }
+
+        this.workerId = null;
+        this.leaseUntil = null;
+    }
+
     private void transition(Status from, Status to) {
         if (this.status != from) {
             throw new IllegalStateException("Can't transition from " + this.status + " to " + to);
@@ -78,10 +107,15 @@ public class TranscodingJob {
         this.status = to;
     }
 
+    public UUID getId() { return id; }
     public UUID getEventId() { return eventId; }
     public UUID getMediaId() { return mediaId; }
     public String getLocation() { return location; }
     public Status getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public String getWorkerId() { return workerId; }
+    public Instant getLeaseUntil() { return leaseUntil; }
+    public int getAttempts() { return attempts; }
+    public UUID getLeaseToken() { return leaseToken; }
 }
