@@ -1,5 +1,6 @@
 package com.fawry.transcoding.components;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ScheduledExecutorService;
@@ -11,10 +12,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import com.fawry.transcoding.dtos.FFprobeResponse;
 import com.fawry.transcoding.dtos.ObjectAccessResponse;
+import com.fawry.transcoding.dtos.RenditionPlan;
+import com.fawry.transcoding.managers.ProcessingPlanner;
 import com.fawry.transcoding.models.TranscodingJob;
 import com.fawry.transcoding.services.FileStorageService;
 import com.fawry.transcoding.services.JobExecutionService;
+import com.fawry.transcoding.shared.clients.FFmpegClient;
 
 @Component 
 public class TranscodingWorker {
@@ -32,19 +37,21 @@ public class TranscodingWorker {
     private int heartbeatInterval;
 
     private final RestClient ingestionClient;
-
     private final FileStorageService fileStorageService;
+    private final FFmpegClient ffmpegClient;
 
     public TranscodingWorker(
         JobExecutionService jobExecutionService,
         ScheduledExecutorService heartbeatExecutor,
         RestClient restClient,
-        FileStorageService fileStorageService
+        FileStorageService fileStorageService,
+        FFmpegClient ffmpegClient
     ) {
         this.jobExecutionService = jobExecutionService;
         this.heartbeatExecutor = heartbeatExecutor;
         this.ingestionClient = restClient;
         this.fileStorageService = fileStorageService;
+        this.ffmpegClient = ffmpegClient;
     }
 
     public void run(String workerId, AtomicBoolean running) {
@@ -87,16 +94,18 @@ public class TranscodingWorker {
         }, heartbeatInterval, heartbeatInterval, TimeUnit.SECONDS);
 
         try {
-            // TODO: Work
             // Download the media file
             ObjectAccessResponse objectAccess = ingestionClient.post().uri("/storage/{id}").retrieve().body(ObjectAccessResponse.class);
             String parentDir = "transcoding/" + jobId.toString() + "/attemp-" + job.getAttempts();
             fileStorageService.downloadToServerStorage(objectAccess.presignedUrl, parentDir, "source.mp4");
+            String sourceFile = parentDir + "/source.mp4";
 
             // Probe the media file
-            
+            FFprobeResponse probeResponse = ffmpegClient.ffprobe(sourceFile);
 
             // Build a processing plan
+            List<RenditionPlan> processingPlan = ProcessingPlanner.makeProcessingPlan(probeResponse, sourceFile, parentDir);
+
             // Execute the processing plan using FFmpeg
             // Upload the generated files to storage
 
