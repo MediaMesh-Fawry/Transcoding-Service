@@ -21,7 +21,7 @@ public class JobService {
     public void handle(ProcessEvent event) {
         boolean exists = jobRepository.existsByEventId(event.eventId);
         if (!exists) {
-            jobRepository.save(new TranscodingJob(event.eventId, event.mediaId, event.location));
+            jobRepository.save(new TranscodingJob(event.eventId, event.mediaId));
         }
         else {
             throw new BadRequestException(String.format("Job %s already exists", event.eventId));

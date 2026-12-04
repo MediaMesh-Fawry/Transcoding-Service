@@ -28,7 +28,6 @@ public class JobServiceTests {
         ProcessEvent mockEvent = new ProcessEvent();
         mockEvent.eventId = UUID.randomUUID();
         mockEvent.mediaId = UUID.randomUUID();
-        mockEvent.location = "s3://bucket/video.mp4";
         jobService.handle(mockEvent);
 
         var captor = org.mockito.ArgumentCaptor.forClass(TranscodingJob.class);
@@ -37,7 +36,6 @@ public class JobServiceTests {
         TranscodingJob saved = captor.getValue();
         assertEquals(mockEvent.eventId, saved.getEventId());
         assertEquals(mockEvent.mediaId, saved.getMediaId());
-        assertEquals(mockEvent.location, saved.getLocation());
         assertEquals(TranscodingJob.Status.PENDING, saved.getStatus());
     }
 
@@ -46,7 +44,6 @@ public class JobServiceTests {
         ProcessEvent mockEvent = new ProcessEvent();
         mockEvent.eventId = UUID.randomUUID();
         mockEvent.mediaId = UUID.randomUUID();
-        mockEvent.location = "s3://bucket/video.mp4";
 
         when(repository.existsByEventId(mockEvent.eventId)).thenReturn(true);
 

@@ -38,9 +38,6 @@ public class TranscodingJob {
     @Column (name = "media_id", nullable = false)
     private UUID mediaId;
 
-    @Column (nullable = false)
-    private String location;
-
     @Enumerated (EnumType.STRING)
     @Column (nullable = false)
     private Status status = Status.PENDING;
@@ -65,10 +62,9 @@ public class TranscodingJob {
     
     protected TranscodingJob() {}
 
-    public TranscodingJob(UUID eventId, UUID mediaId, String location) {
+    public TranscodingJob(UUID eventId, UUID mediaId) {
         this.eventId = eventId;
         this.mediaId = mediaId;
-        this.location = location;
     }
 
     @PrePersist 
@@ -110,7 +106,6 @@ public class TranscodingJob {
     public UUID getId() { return id; }
     public UUID getEventId() { return eventId; }
     public UUID getMediaId() { return mediaId; }
-    public String getLocation() { return location; }
     public Status getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
