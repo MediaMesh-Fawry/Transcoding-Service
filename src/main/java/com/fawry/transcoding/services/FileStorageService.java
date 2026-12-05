@@ -61,4 +61,25 @@ public class FileStorageService {
             throw e;
         }
     }
+
+    public void uploadToServerStorage(String presignedUrl, Path filePath) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(presignedUrl))
+                .timeout(Duration.ofMinutes(30))
+                .PUT(HttpRequest.BodyPublishers.ofFile(filePath))
+                .build();
+
+        try {
+            httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (Exception e) {
+            throw e;
+        }
+    }
+
+    public void uploadDirectory(String presignedUrl, String directory) throws IOException, InterruptedException {
+        try {
+        } catch (Exception e) {
+            throw e;
+        }
+    }
 }
