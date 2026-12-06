@@ -3,7 +3,7 @@ package com.fawry.transcoding.dtos;
 /**
  * FFstream
  */
-public abstract class FFstream {
+public class FFstream {
     public int index;
     public String codec;
 
