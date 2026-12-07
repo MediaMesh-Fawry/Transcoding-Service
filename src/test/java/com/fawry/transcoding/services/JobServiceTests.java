@@ -1,4 +1,4 @@
-package com.fawry.transcoding;
+package com.fawry.transcoding.services;
 
 import java.util.UUID;
 
@@ -11,7 +11,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.fawry.transcoding.events.ProcessEvent;
 import com.fawry.transcoding.models.TranscodingJob;
 import com.fawry.transcoding.repositories.TranscodingJobRepository;
-import com.fawry.transcoding.services.JobService;
 import com.fawry.transcoding.shared.exceptions.BadRequestException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

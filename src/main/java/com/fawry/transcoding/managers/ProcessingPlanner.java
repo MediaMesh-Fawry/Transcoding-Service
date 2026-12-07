@@ -29,7 +29,7 @@ public class ProcessingPlanner {
                         processingPlan.add(new RenditionPlan(
                             parentDir + "/" + probeResponse.format.filename,
                             new VideoRendition(
-                                "h264".compareToIgnoreCase(video.codec) == 1 && j == resolutions.size() - 1 ? RedintionMode.COPY : RedintionMode.ENCODE,
+                                "h264".equalsIgnoreCase(video.codec) && j == resolutions.size() - 1 ? RedintionMode.COPY : RedintionMode.ENCODE,
                                 video.codec, resolution, video.frameRate, resolution.bestBitrate),
                             new AudioRendition(),
                             String.valueOf(resolution.height) + "p"

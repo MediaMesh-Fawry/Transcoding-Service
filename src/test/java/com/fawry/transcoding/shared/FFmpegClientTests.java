@@ -1,4 +1,4 @@
-package com.fawry.transcoding;
+package com.fawry.transcoding.shared;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
