@@ -1,5 +1,7 @@
 package com.fawry.transcoding.components;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -7,8 +9,10 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -17,6 +21,7 @@ import com.fawry.transcoding.adapters.FFmpegRenditionCommandAdapter;
 import com.fawry.transcoding.adapters.FFmpegThumbnailCommandAdapter;
 import com.fawry.transcoding.dtos.FFprobeResponse;
 import com.fawry.transcoding.dtos.ObjectAccessResponse;
+import com.fawry.transcoding.dtos.UploadFileRequest;
 import com.fawry.transcoding.managers.ProcessingPlanner;
 import com.fawry.transcoding.models.RenditionPlan;
 import com.fawry.transcoding.models.TranscodingJob;
@@ -98,10 +103,10 @@ public class TranscodingWorker {
         }, heartbeatInterval, heartbeatInterval, TimeUnit.SECONDS);
 
         try {
-            String parentDir = "transcoding/" + jobId.toString() + "/attempt-" + job.getAttempts();
+            Path parentDir = Path.of("transcoding/" + jobId.toString() + "/attempt-" + job.getAttempts());
             
             // Download the media file
-            ObjectAccessResponse objectAccess = ingestionClient.post().uri("/storage/{id}").retrieve().body(ObjectAccessResponse.class);
+            ObjectAccessResponse objectAccess = ingestionClient.post().uri("/storage/{id}", job.getMediaId()).retrieve().body(ObjectAccessResponse.class);
             fileStorageService.downloadToServerStorage(objectAccess.presignedUrl, parentDir, "source.mp4");
             
             String sourceFile = parentDir + "/source.mp4";
@@ -110,7 +115,7 @@ public class TranscodingWorker {
             FFprobeResponse probeResponse = ffmpegClient.ffprobe(sourceFile);
 
             // Build a processing plan
-            List<RenditionPlan> processingPlan = ProcessingPlanner.makeProcessingPlan(probeResponse, parentDir);
+            List<RenditionPlan> processingPlan = ProcessingPlanner.makeProcessingPlan(probeResponse, parentDir.toString());
 
             // Execute the processing plan using FFmpeg
             String thumbnailCommand = FFmpegThumbnailCommandAdapter.toCommand(sourceFile, parentDir + "/thumbnail.jpg", 200);
@@ -128,9 +133,24 @@ public class TranscodingWorker {
             MasterPlaylistGenerator.generate(processingPlan, parentDir + "/master.m3u8");
 
             // Upload the generated files to storage
-            ObjectAccessResponse uploadAccess = ingestionClient.post().uri("/storage/{id}").retrieve().body(ObjectAccessResponse.class);
-            fileStorageService.uploadDirectory(uploadAccess.presignedUrl, parentDir);
-            
+            List<Path> files;
+            try (Stream<Path> walk = Files.walk(parentDir)) {
+                files = walk.filter(Files::isRegularFile).toList();
+            }
+
+            for (Path file : files) {
+                UploadFileRequest payload = new UploadFileRequest(file.relativize(parentDir).toString(), Files.size(file));
+
+                ObjectAccessResponse uploadAccess = ingestionClient
+                .post().uri("/storage/upload")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve().
+                body(ObjectAccessResponse.class);
+                
+                fileStorageService.uploadToServerStorage(uploadAccess.presignedUrl, file);
+            }
+
 
             if (leaseLost.get()) return;
             boolean completed = jobExecutionService.complete(jobId, workerId, leaseToken);

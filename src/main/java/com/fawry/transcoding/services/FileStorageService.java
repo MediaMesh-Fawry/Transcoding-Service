@@ -22,10 +22,9 @@ public class FileStorageService {
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-    public Path downloadToServerStorage(String presignedUrl, String targetDir, String filename) 
+    public Path downloadToServerStorage(String presignedUrl, Path directory, String filename) 
             throws IOException, InterruptedException {
         
-        Path directory = Paths.get(targetDir);
         Files.createDirectories(directory);
 
         String safeFilename = Paths.get(filename).getFileName().toString();
@@ -71,13 +70,6 @@ public class FileStorageService {
 
         try {
             httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (Exception e) {
-            throw e;
-        }
-    }
-
-    public void uploadDirectory(String presignedUrl, String directory) throws IOException, InterruptedException {
-        try {
         } catch (Exception e) {
             throw e;
         }
