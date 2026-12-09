@@ -36,7 +36,7 @@ public class TranscodingWorker {
     private final JobExecutionService jobExecutionService;
     private final ScheduledExecutorService heartbeatExecutor;
 
-    @Value ("${transcoding.worker.poll-interval-ms:500")
+    @Value ("${transcoding.worker.poll-interval-ms:500}")
     private long pollInterval;
 
     @Value ("${transcoding.worker.lease-duration-seconds:30}")

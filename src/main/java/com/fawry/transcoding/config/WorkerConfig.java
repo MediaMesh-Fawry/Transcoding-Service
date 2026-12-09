@@ -12,7 +12,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 public class WorkerConfig {
     @Bean 
     ThreadPoolTaskExecutor workerExecutor(
-        @Value("${transcoding.workers:4") int workers
+        @Value("${transcoding.workers:4}") int workers
     ) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 
