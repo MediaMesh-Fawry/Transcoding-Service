@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{BASE_URL}}/api/transcoding/do"
+method: POST
+order: 1000

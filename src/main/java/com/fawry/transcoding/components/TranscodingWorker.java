@@ -28,6 +28,7 @@ import com.fawry.transcoding.models.TranscodingJob;
 import com.fawry.transcoding.services.FileStorageService;
 import com.fawry.transcoding.services.JobExecutionService;
 import com.fawry.transcoding.shared.clients.FFmpegClient;
+import com.fawry.transcoding.shared.exceptions.LeaseLostException;
 import com.fawry.transcoding.shared.generators.MasterPlaylistGenerator;
 
 @Component 
@@ -64,7 +65,7 @@ public class TranscodingWorker {
     }
 
     public void run(String workerId, AtomicBoolean running) {
-        while (!running.get() && !Thread.currentThread().isInterrupted()) {
+        while (running.get() && !Thread.currentThread().isInterrupted()) {
             try {
                 Optional<TranscodingJob> result = jobExecutionService.claim(workerId, leaseDuration);
                 if (result.isEmpty()) {
@@ -108,11 +109,13 @@ public class TranscodingWorker {
             // Download the media file
             ObjectAccessResponse objectAccess = ingestionClient.post().uri("/storage/{id}", job.getMediaId()).retrieve().body(ObjectAccessResponse.class);
             fileStorageService.downloadToServerStorage(objectAccess.presignedUrl, parentDir, "source.mp4");
+            ensureLeaseValid(leaseLost);
             
             String sourceFile = parentDir + "/source.mp4";
 
             // Probe the media file
             FFprobeResponse probeResponse = ffmpegClient.ffprobe(sourceFile);
+            ensureLeaseValid(leaseLost);
 
             // Build a processing plan
             List<RenditionPlan> processingPlan = ProcessingPlanner.makeProcessingPlan(probeResponse, parentDir.toString());
@@ -120,12 +123,15 @@ public class TranscodingWorker {
             // Execute the processing plan using FFmpeg
             String thumbnailCommand = FFmpegThumbnailCommandAdapter.toCommand(sourceFile, parentDir + "/thumbnail.jpg", 200);
             ffmpegClient.ffmpeg(thumbnailCommand);
+            ensureLeaseValid(leaseLost);
 
             String previewCommand = FFmpegPreviewCommandAdapter.toCommand(sourceFile, parentDir + "/preview.mp4", 400);
             ffmpegClient.ffmpeg(previewCommand);
+            ensureLeaseValid(leaseLost);
 
             for (RenditionPlan plan : processingPlan) {
                 String command = FFmpegRenditionCommandAdapter.toCommand(plan);
+                ensureLeaseValid(leaseLost);
                 ffmpegClient.ffmpeg(command);
             }
 
@@ -138,19 +144,19 @@ public class TranscodingWorker {
                 files = walk.filter(Files::isRegularFile).toList();
             }
 
+            ensureLeaseValid(leaseLost);
             for (Path file : files) {
-                UploadFileRequest payload = new UploadFileRequest(file.relativize(parentDir).toString(), Files.size(file));
+                UploadFileRequest payload = new UploadFileRequest(parentDir.relativize(file).toString().replace('\\', '/'), Files.size(file));
 
                 ObjectAccessResponse uploadAccess = ingestionClient
                 .post().uri("/storage/upload")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(payload)
-                .retrieve().
-                body(ObjectAccessResponse.class);
+                .retrieve()
+                .body(ObjectAccessResponse.class);
                 
                 fileStorageService.uploadToServerStorage(uploadAccess.presignedUrl, file);
             }
-
 
             if (leaseLost.get()) return;
             boolean completed = jobExecutionService.complete(jobId, workerId, leaseToken);
@@ -161,6 +167,12 @@ public class TranscodingWorker {
             // TODO: Handle error
         } finally {
             heartbeat.cancel(false);
+        }
+    }
+
+    private void ensureLeaseValid(AtomicBoolean leaseLost) {
+        if (leaseLost.get()) {
+            throw new LeaseLostException("Job lease lost");
         }
     }
 }
